@@ -31,14 +31,14 @@ Multiple publishers and subscribers can run at the same time. Safe to use from m
 
 ## Definitions
 
-| term | meaning |
-|------|---------|
-| **bus** | the shared thing processes talk through |
-| **topic** | named channel, like `"user.created"` |
-| **event** | topic + payload (+ maybe a small header) |
-| **publisher** | process / thread that calls `publish` |
-| **subscriber** | process / thread that registered a callback / queue for a topic |
-| **subscription** | the handle you get back from subscribe; used to unsubscribe |
+| term             | meaning                                                         |
+| ---------------- | --------------------------------------------------------------- |
+| **bus**          | the shared thing processes talk through                         |
+| **topic**        | named channel, like `"user.created"`                            |
+| **event**        | topic + payload (+ maybe a small header)                        |
+| **publisher**    | process / thread that calls `publish`                           |
+| **subscriber**   | process / thread that registered a callback / queue for a topic |
+| **subscription** | the handle you get back from subscribe; used to unsubscribe     |
 
 ---
 
@@ -130,40 +130,119 @@ In-process use can skip IPC and just hit the in-memory router directly. Same API
 
 ---
 
-## Implementation notes (planned)
+## Implementation notes
 
-Language: TBD while building.
+Language: **TypeScript / Node.js** (no runtime deps).
 
-Rough modules:
+Layout:
 
-- `bus` — public API (Publish / Subscribe / Unsubscribe)
-- `router` — topic → subscribers map, concurrent snapshot updates
-- `transport` — inproc + IPC (unix socket / shm)
-- `tests` — concurrency + basic behaviour
+- `src/bus.ts` — in-process EventBus (copy-on-write subscriber lists)
+- `src/ipc.ts` — unix socket server + client (newline JSON, payload as base64)
+- `src/index.ts` — public exports
+- `src/*.test.ts` — vitest
+
+IPC is just a thin transport over the same in-process bus. One process runs `IpcServer`, others connect with `IpcClient`.
 
 Keep deps minimal. No external broker.
 
 ---
 
-## Setup / usage
+## Setup
 
-*(fill in after code lands)*
+Need Node 18+ (20/22 is fine).
 
-```
-# build
-...
-
-# run tests
-...
+```bash
+git clone https://github.com/positiveabhii/event-bus-library
+cd event-bus-library
+npm install
 ```
 
-Example (sketch):
+Build the library:
 
+```bash
+npm run build
 ```
-bus := Open("my-bus")
-sub := bus.Subscribe("orders", func(ev Event) { ... })
-bus.Publish("orders", []byte(`{"id":1}`))
-sub.Unsubscribe()
+
+That compiles `src/` → `dist/`.
+
+Optional:
+
+```bash
+npm run lint
+npm run format
+```
+
+---
+
+## Usage
+
+### In-process
+
+```ts
+import { EventBus } from 'event-bus-library'
+
+const bus = new EventBus()
+
+const sub = bus.subscribe('orders', (topic, payload) => {
+  console.log(topic, payload.toString())
+})
+
+bus.publish('orders', Buffer.from('{"id":1}'))
+// or just a string:
+bus.publish('orders', '{"id":1}')
+
+sub.unsubscribe()
+```
+
+### Across processes (same machine)
+
+Terminal / process A — start the server:
+
+```ts
+import { IpcServer } from 'event-bus-library'
+
+const server = new IpcServer('/tmp/my-event-bus.sock')
+await server.listen()
+console.log('bus listening on', server.path)
+```
+
+Process B — subscribe:
+
+```ts
+import { IpcClient } from 'event-bus-library'
+
+const client = await IpcClient.connect('/tmp/my-event-bus.sock')
+
+await client.subscribe('orders', (_topic, payload) => {
+  console.log('got', payload.toString())
+})
+```
+
+Process C — publish:
+
+```ts
+import { IpcClient } from 'event-bus-library'
+
+const client = await IpcClient.connect('/tmp/my-event-bus.sock')
+client.publish('orders', '{"id":1}')
+```
+
+Socket path is just a file path on disk (unix domain socket). Pick something under `/tmp` for local runs.
+
+---
+
+## How to run tests
+
+```bash
+npm test
+```
+
+That runs vitest over `src/**/*.test.ts` (in-process bus + ipc smoke tests).
+
+Watch mode if you want:
+
+```bash
+npx vitest
 ```
 
 ---
@@ -174,24 +253,24 @@ sub.Unsubscribe()
 - IPC adds latency vs pure in-process; shared memory would be faster but harder to get right
 - no replay / history — subscribers only see events after they join
 - subscription changes are correct but not free; we assumed they’re rare so that’s ok
-- targeting high publish RPS means we favour read-heavy structures over a single giant mutex
+- we designed for high publish RPS (snapshot lists), but this Node impl wont magically hit 1M cross-process; numbers depend on machine / payload size
+- unix sockets only for now (mac/linux). windows named pipes not wired up
+- newline+JSON framing is easy to debug, not the fastest framing ever
 
 ---
 
-## Tests
-
-Automated tests should cover atleast:
+## Tests covered
 
 - basic pub / sub / unsub
 - multiple subscribers on one topic
-- concurrent publishers
-- subscribe/unsubscribe while publishing (no crash, no obvious corruption)
-- process A publish → process B receive (IPC smoke test)
-
-How to run: TBD once project skeleton exists.
+- many publishes in a row
+- subscribe/unsubscribe while publishing
+- ipc: client A subscribe, client B publish
+- ipc: unsubscribe
+- ipc: server.bus.publish reaches remote subscriber
 
 ---
 
 ## Status
 
-Design / assumptions written down first. Implementation next.
+In-process bus + unix socket IPC working, with automated tests. Good enough base; shm / windows can come later if needed.

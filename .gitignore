@@ -8,3 +8,5 @@ coverage/
 !.env.example
 *.tsbuildinfo
 .vitest/
+*.sock
+.event-bus-*.sock

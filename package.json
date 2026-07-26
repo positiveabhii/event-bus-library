@@ -1,0 +1,35 @@
+{
+  "name": "event-bus-library",
+  "version": "1.0.0",
+  "description": "Simple event bus library for same-machine IPC. Processes on one host can publish and subscribe to events without Kafka / Redis / HTTP / a database.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/positiveabhii/event-bus-library.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/positiveabhii/event-bus-library/issues"
+  },
+  "homepage": "https://github.com/positiveabhii/event-bus-library#readme",
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^26.1.1",
+    "eslint": "^10.8.0",
+    "eslint-config-prettier": "^10.1.8",
+    "prettier": "^3.9.6",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.65.0",
+    "vitest": "^4.1.10"
+  },
+  "type": "module",
+  "types": "dist/index.d.ts"
+}

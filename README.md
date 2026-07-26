@@ -132,7 +132,7 @@ In-process use can skip IPC and just hit the in-memory router directly. Same API
 
 ## Implementation notes (planned)
 
-Language: TBD while building (leaning Go or Rust — both fine for concurrent IPC).
+Language: TBD while building.
 
 Rough modules:
 

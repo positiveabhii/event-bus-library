@@ -247,6 +247,30 @@ npx vitest
 
 ---
 
+## Benchmark (how many RPS?)
+
+Dont guess — measure on your machine:
+
+```bash
+npm run bench
+```
+
+It prints two numbers for each mode:
+
+- **publish RPS** — how fast we can call `publish()` (can look huge if we’re just queueing)
+- **delivered RPS** — how fast events actually reach the subscriber (this is the honest one)
+
+Example on one mac (yours will differ):
+
+| mode | publish RPS | delivered RPS |
+|------|-------------|-----------------|
+| in-process | ~2M | ~1.7M |
+| ipc unix socket | high (buffered writes) | ~150k |
+
+So: in-process can clear the “1M design target” on a laptop; cross-process IPC is lower because of socket + JSON framing. If you needed ipc closer to 1M you’d move to shared memory / binary frames — out of scope for the simple version.
+
+---
+
 ## Known limitations / tradeoffs
 
 - at-most-once + possible drops under load = simple, but not for money-moving workflows

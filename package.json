@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "test": "vitest run",
+    "bench": "npm run build && node scripts/bench.mjs",
     "lint": "eslint .",
     "format": "prettier --write ."
   },
